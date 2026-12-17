@@ -30,7 +30,7 @@ dependencies = [
   "llvmlite==0.50",
   "matplotlib>=3.10.3,<4",
   # used for data management
-  "pandas>=2.2.2,<4",
+  "pandas>=2.2.2,<3",
   # used for data ingest and export
   "pyarrow>=22,<27",
   # used for reading yaml configuration files
