@@ -498,9 +498,12 @@ def find_outliers(
         custom_attrs["display_options"] = input_display_options
     result = CytoDataFrame(data=result, **custom_attrs)
 
-    # Export if export_path is provided
+    # Store source row indices as Parquet columns even when pandas returns a RangeIndex.
     if export_path is not None:
-        result.export(file_path=export_path)
+        if pathlib.Path(export_path).suffix == ".parquet":
+            result.export(file_path=export_path, index=True)
+        else:
+            result.export(file_path=export_path)
 
     return result
 
