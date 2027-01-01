@@ -1064,6 +1064,49 @@ def test_label_outliers_annotation_export_requires_metadata_columns(
         )
 
 
+def test_label_outliers_missing_values():
+    """
+    Test that a missing value doesn't hide the outliers in other cells.
+    """
+
+    # 98 typical cells, one with a missing value and one outlier
+    values = [1.0, 2.0] * 49 + [np.nan, 50.0]
+    df = pd.DataFrame(
+        {"Metadata_Well": "A01", "feature_a": values, "feature_b": range(100)}
+    )
+    thresholds = {
+        "large": {"feature_a": 2.5},
+        "small": {"feature_a": -2.5},
+        "large_a_and_b": {"feature_a": 2.5, "feature_b": 1},
+    }
+
+    with pytest.warns(UserWarning, match=r"'feature_a' has 1 missing value"):
+        result = analyze.label_outliers(
+            df=df, feature_thresholds=thresholds, include_threshold_scores=True
+        )
+
+    # only the last cell is an outlier, as in find_outliers
+    expected = [False] * 99 + [True]
+    assert result["Metadata_cqc_large_is_outlier"].tolist() == expected
+    assert result["Metadata_cqc_large_a_and_b_is_outlier"].tolist() == expected
+    assert not result["Metadata_cqc_small_is_outlier"].any()
+    found = analyze.find_outliers(
+        df=df,
+        metadata_columns=["Metadata_Well"],
+        feature_thresholds=thresholds["large"],
+    )
+    assert found.index.tolist() == [99]
+
+    # the other cells have the same z-scores as without the missing value
+    zscores = result["Metadata_cqc_large_feature_a_zscore"]
+    without_missing = df["feature_a"].dropna()
+    pd.testing.assert_series_equal(
+        pd.Series(zscores.dropna()),
+        (without_missing - without_missing.mean()) / without_missing.std(ddof=0),
+        check_names=False,
+    )
+
+
 def test_label_outliers_default_thresholds(
     cytotable_CFReT_data_df: pd.DataFrame,
     cytotable_CFReT_data_dna_df: pd.DataFrame,

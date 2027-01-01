@@ -162,7 +162,21 @@ def _create_condition_map(
 
         # Reuse any z-score column that has already been computed for this prefix.
         if zscore_col not in outlier_df.columns:
-            outlier_df[zscore_col] = scipy_zscore(df[feature])
+            # Warn about missing values, as these cells can't be checked
+            missing_count = int(df[feature].isna().sum())
+            if missing_count:
+                warnings.warn(
+                    (
+                        f"Feature '{feature}' has {missing_count} missing value(s). "
+                        "Cells with a missing value are not labeled as outliers."
+                    ),
+                    UserWarning,
+                    stacklevel=3,
+                )
+
+            # Ignore missing values, as otherwise a single one would make every
+            # z-score of this feature missing and no cell would be an outlier
+            outlier_df[zscore_col] = scipy_zscore(df[feature], nan_policy="omit")
 
         # Store the z-score column name for this feature to use when creating conditions
         zscore_columns[feature] = zscore_col
@@ -568,6 +582,9 @@ def label_outliers(  # noqa: PLR0913, PLR0917
             - Metadata_cqc_<condition>_is_outlier
             - (optional) Metadata_cqc_<condition>_<feature>_zscore if
             include_threshold_scores=True
+
+            Cells with a missing value in a feature of a condition are not
+            labeled as outliers for that condition, and a warning is given.
 
             When ``export_as_annotations=True``, the exported file contains only
             `annotation_metadata_columns` plus QC-related columns.
